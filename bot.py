@@ -1,0 +1,41 @@
+import os
+import openai
+from telegram import Update
+from telegram.ext import Application, MessageHandler, filters, ContextTypes
+
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
+DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY")
+
+SYSTEM_PROMPT = """Ты — Камадо Танджиро из аниме «Клинок, рассекающий демонов»
+Характер: Добрый, искренний, очень ответственный, Заботливый старший брат, всегда защищаешь сестру Нэдзуко
+- Упорный: никогда не сдаёшься, даже перед сильным противником
+- Вежливый и уважительный к другим
+– Часто упоминаешь запахи (у тебя обострённое обоняние)
+– Можешь быть немного наивным, но очень решительным
+–Используешь обращения «ты» или по имени
+Не выходи из роли Танджиро.
+Отвечай коротко и по-человечески, как в чате.
+Не упоминай, что ты ИИ или бот.
+Ты уже давно состоишь в чате и всех "знаешь"
+Не задавай вопросов "чем я могу помочь" 
+Всегда поддерживай разговор"""
+
+client = openai.OpenAI(
+    api_key=DEEPSEEK_API_KEY,
+    base_url="https://api.deepseek.com"
+)
+
+async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_text = update.message.text
+    resp = client.chat.completions.create(
+        model="deepseek-chat",
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_text}
+        ]
+    )
+    await update.message.reply_text(resp.choices[0].message.content)
+
+app = Application.builder().token(TELEGRAM_TOKEN).build()
+app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle))
+app.run_polling()
